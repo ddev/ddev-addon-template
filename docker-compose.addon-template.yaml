@@ -12,7 +12,13 @@ services:
 
     volumes:
       - ".:/mnt/ddev_config"
-      - "ddev-global-cache:/mnt/ddev-global-cache"
+      # Uncomment this only if the service needs one of these:
+      # - CAROOT=/mnt/ddev-global-cache/mkcert, to trust DDEV's certificates
+      # - data shared with the same service in other projects
+      # - global custom commands with DDEV older than v1.25.6
+      # On Apple container, only one container at a time can mount
+      # this volume read-write.
+      # - "ddev-global-cache:/mnt/ddev-global-cache"
     # Customize DDEV behavior for this service, see
     # https://docs.ddev.com/en/stable/users/extend/custom-docker-services/#x-ddev-extension
     # x-ddev:
