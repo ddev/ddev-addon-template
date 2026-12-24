@@ -450,11 +450,8 @@ check_file_formatting() {
     return
   fi
 
-  # Get all tracked files from git, excluding binary files and specific patterns
+  # Get all tracked text files from git (-I skips binary files), excluding test data
   while IFS= read -r -d '' file; do
-    # Skip binary files and images
-    file "$file" 2>/dev/null | grep -qE "image|binary|executable|archive" && continue
-
     # Check if file ends with a newline
     if [[ -n "$(tail -c 1 "$file" 2>/dev/null)" ]]; then
       actions+=("$file should have an empty line at the end")
@@ -464,7 +461,7 @@ check_file_formatting() {
     if grep -qn '^[[:space:]]\+$' "$file" 2>/dev/null; then
       actions+=("$file contains lines with only spaces/tabs, remove trailing whitespace")
     fi
-  done < <(git ls-files -z 2>/dev/null | grep -zv '^tests/testdata/')
+  done < <(git grep -Ilz '' -- . ':!tests/testdata/' 2>/dev/null)
 }
 
 # Check .editorconfig
