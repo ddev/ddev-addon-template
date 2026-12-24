@@ -1,0 +1,37 @@
+# Tests for .github/scripts/update-checker.sh, removed from add-ons created from this template
+name: test-update-checker
+
+on:
+  pull_request:
+  push:
+    branches: [ main ]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  update-checker:
+    if: ${{ github.event.repository.is_template }}
+
+    strategy:
+      matrix:
+        # Empty means the Bash of the runner, macOS ships Bash 3.2
+        bash_version: ["", "3.2"]
+      fail-fast: false
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install bats
+        run: sudo apt-get update && sudo apt-get install -y bats
+
+      - name: Run tests
+        run: bats .github/scripts/update-checker-tests
+        env:
+          TEST_BASH_VERSION: ${{ matrix.bash_version }}
