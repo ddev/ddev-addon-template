@@ -19,7 +19,7 @@ PRETTY_NAME=$(echo "$LOWERCASE_NAME" | sed 's/-/ /g' | awk '{for(i=1;i<=NF;i++) 
 # Edit a file in place, GNU sed and BSD sed (macOS) both accept -i with a suffix
 edit_file() {
   sed -i.bak "$1" "$2"
-  rm "$2.bak"
+  rm -f "$2.bak"
 }
 
 update_readme() {
