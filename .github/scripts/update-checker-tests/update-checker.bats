@@ -1,8 +1,9 @@
 #!/usr/bin/env bats
 
-# Tests for update-checker.sh, run from the template root directory:
+# Tests for update-checker.sh, on add-ons that first-time-setup.sh creates.
+# Run them from the template root directory:
 #   bats .github/scripts/update-checker-tests
-# With Bash 3.2, which macOS ships, in Docker:
+# Run both scripts with Bash 3.2, which macOS ships, in Docker:
 #   TEST_BASH_VERSION=3.2 bats .github/scripts/update-checker-tests
 # After an intended change of the output, update the expected files and review their diff:
 #   UPDATE_EXPECTED=true bats .github/scripts/update-checker-tests
@@ -54,19 +55,28 @@ assert_count() {
   [ "$(grep -cF -- "$2" "${BATS_TEST_TMPDIR}/stdout")" -eq "$1" ]
 }
 
-commit_all() {
-  git -C "$1" add -A
-  git -C "$1" -c user.name=test -c user.email=test@example.com commit -qm "$2"
+# Edit files in place, with GNU sed and BSD sed (macOS): edit_files <sed script> <file>...
+edit_files() {
+  local file
+  for file in "${@:2}"; do
+    sed -i.bak "$1" "${file}"
+    rm "${file}.bak"
+  done
 }
 
 # An add-on as "Use this template" creates it
 create_fresh_addon() {
   local dir="${WORKSPACE}/$1"
   mkdir "${dir}"
-  (cd "${TEMPLATE_DIR}" && git ls-files -z --cached --others --exclude-standard | xargs -0 cp -P --parents -t "${dir}")
+  (cd "${TEMPLATE_DIR}" && git ls-files -z --cached --others --exclude-standard | tar -cf - --null -T -) | tar -xf - -C "${dir}"
   git -C "${dir}" init -q
-  (cd "${dir}" && ./.github/scripts/first-time-setup.sh "ddev/$1")
-  commit_all "${dir}" "First time setup"
+  local cmd=(./.github/scripts/first-time-setup.sh "ddev/$1")
+  if [ -n "${TEST_BASH_VERSION:-}" ]; then
+    # The container runs as root, so give the new files back to the owner of the directory
+    cmd=(docker run --rm -v "${dir}:${dir}" -w "${dir}" "update-checker-tests:${TEST_BASH_VERSION}" bash -c '"$@" && chown -R "$(stat -c %u:%g .)" .' bash "${cmd[@]}")
+  fi
+  (cd "${dir}" && "${cmd[@]}")
+  git -C "${dir}" add -A
 }
 
 # An add-on that fell behind the template
@@ -123,7 +133,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
 YAML
   echo '## The Issue' > .github/PULL_REQUEST_TEMPLATE.md
-  commit_all . "Fall behind"
+  git add -A
 }
 
 # An add-on with nothing but install.yaml
@@ -152,7 +162,7 @@ create_bare_addon() {
   check ddev-bare
   [ "${status}" -eq 1 ]
   # outdated.md already covers the instructions
-  sed -i '/^## How to apply these fixes$/,$d' "${BATS_TEST_TMPDIR}/stdout"
+  edit_files '/^## How to apply these fixes$/,$d' "${BATS_TEST_TMPDIR}/stdout"
   assert_expected bare.md
 }
 
@@ -163,14 +173,14 @@ create_bare_addon() {
   # The settings can be in any file in tests/
   sed '/^@test/,$d' test.bats > setup.bash
   mv test.bats other.bats
-  sed -i '/export DDEV_NO/d; /export CI=true/d; /bats_load_library/d' other.bats
-  commit_all . "Split test.bats"
+  edit_files '/export DDEV_NO/d; /export CI=true/d; /bats_load_library/d' other.bats
+  git add -A
   check ddev-fresh
   [ "${status}" -eq 0 ]
   assert_count 0 'INFO'
 
-  sed -i '/export CI=true/d; /bats_load_library/d' setup.bash
-  commit_all . "Fall behind"
+  edit_files '/export CI=true/d; /bats_load_library/d' setup.bash
+  git add -A
   check ddev-fresh
   [ "${status}" -eq 0 ]
   assert_count 1 'Directory: /path/to/ddev-fresh/tests'
@@ -179,11 +189,11 @@ create_bare_addon() {
   assert_count 1 'All checks passed, no actions needed.'
 
   # Files in subdirectories, such as bats itself, don't count, and neither does the note
-  sed -i '/GITHUB_ENV/d' setup.bash other.bats
+  edit_files '/GITHUB_ENV/d' setup.bash other.bats
   mkdir bats
   echo 'GITHUB_ENV export CI=true bats_load_library' > bats/README
   rm ../LICENSE
-  commit_all . "Remove more"
+  git add -A
   check ddev-fresh
   [ "${status}" -eq 1 ]
   assert_count 1 'has: `GITHUB_ENV`, `export CI=true`, `bats_load_library`.'
@@ -221,7 +231,7 @@ create_bare_addon() {
   # Binary files
   printf 'a\0b' > data.bin
   cp "${TEMPLATE_DIR}/images/gh-tmate.jpg" images/photo.jpg
-  commit_all . "Add files"
+  git add -A
   check ddev-fresh
   [ "${status}" -eq 1 ]
   assert_count 1 '## ddev-fresh: 3 actions needed'
@@ -242,7 +252,7 @@ create_bare_addon() {
 @test "a service with build: needs image:" {
   create_fresh_addon ddev-fresh
   printf 'services:\n  other:\n    build: .\n' > "${WORKSPACE}/ddev-fresh/docker-compose.other.yaml"
-  commit_all "${WORKSPACE}/ddev-fresh" "Add a service"
+  git -C "${WORKSPACE}/ddev-fresh" add -A
   check ddev-fresh
   [ "${status}" -eq 1 ]
   assert_count 1 '- Problem: has `build:` without `image:`, which DDEV needs to work offline.'
@@ -261,7 +271,7 @@ create_bare_addon() {
           - runner: ubuntu-26.04
           - runner: ubuntu-latest
 YAML
-  commit_all "${WORKSPACE}/ddev-fresh" "Add runners"
+  git -C "${WORKSPACE}/ddev-fresh" add -A
   check ddev-fresh
   [ "${status}" -eq 1 ]
   assert_count 1 '## ddev-fresh: 1 action needed'
@@ -285,7 +295,7 @@ jobs:
       - uses: ./.github/workflows/tests.yml
 YAML
   echo '      - uses: actions/cache/restore@v3' > "${WORKSPACE}/ddev-fresh/.github/workflows/other.yaml"
-  commit_all "${WORKSPACE}/ddev-fresh" "Add a release workflow"
+  git -C "${WORKSPACE}/ddev-fresh" add -A
   check ddev-fresh
   [ "${status}" -eq 1 ]
   assert_count 1 '## ddev-fresh: 3 actions needed'
