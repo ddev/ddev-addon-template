@@ -20,7 +20,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Update files
         run: ./.github/scripts/first-time-setup.sh "$GITHUB_REPOSITORY"

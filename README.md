@@ -32,6 +32,8 @@ Run the update checker script periodically in your add-on to verify it is up to 
 curl -fsSL https://ddev.com/s/addon-update-checker.sh | bash
 ```
 
+You can paste the output into an AI coding tool, or ask the tool: "Run `ddev utility addon-update-checker` and follow the instructions in its output."
+
 ## TL;DR
 
 1. Click the green <kbd>Use this template &#8964;</kbd> button (top right) > `Create a new repository`.

@@ -64,6 +64,7 @@ EOF
 cleanup_files() {
   rm -f README_DEBUG.md
   rm -f .github/workflows/first-time-setup.yml
+  rm -f .github/workflows/test-update-checker.yml
   rm -rf images
   rm -rf .github/scripts
 }
