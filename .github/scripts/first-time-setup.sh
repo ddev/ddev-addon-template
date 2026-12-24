@@ -12,18 +12,24 @@ REPO_NAME="${GITHUB_REPOSITORY##*/}"
 USER_NAME="${GITHUB_REPOSITORY%%/*}"
 REPLACE_UNDERSCORES=${REPO_NAME//_/-}
 NO_PREFIX_NAME="${REPLACE_UNDERSCORES#ddev-}"
-LOWERCASE_NAME="${NO_PREFIX_NAME,,}"
+LOWERCASE_NAME=$(echo "$NO_PREFIX_NAME" | tr '[:upper:]' '[:lower:]')
 ENV_VAR_NAME=$(echo "${LOWERCASE_NAME//-/_}_DOCKER_IMAGE" | tr '[:lower:]' '[:upper:]')
 PRETTY_NAME=$(echo "$LOWERCASE_NAME" | sed 's/-/ /g' | awk '{for(i=1;i<=NF;i++) $i=toupper(substr($i,1,1)) substr($i,2)} 1')
+
+# Edit a file in place, GNU sed and BSD sed (macOS) both accept -i with a suffix
+edit_file() {
+  sed -i.bak "$1" "$2"
+  rm "$2.bak"
+}
 
 update_readme() {
   mv README_ADDON.md README.md
 
-  sed -i "s|ddev/ddev-addon-template|$FULL_REPO_NAME|g" README.md
-  sed -i "s|addon-template|$LOWERCASE_NAME|g" README.md
-  sed -i "s|Add-on Template|$PRETTY_NAME|g" README.md
-  sed -i "s|ADDON_TEMPLATE_DOCKER_IMAGE|$ENV_VAR_NAME|g" README.md
-  sed -i "s|@CONTRIBUTOR|\[@$USER_NAME\](https://github.com/$USER_NAME)|g" README.md
+  edit_file "s|ddev/ddev-addon-template|$FULL_REPO_NAME|g" README.md
+  edit_file "s|addon-template|$LOWERCASE_NAME|g" README.md
+  edit_file "s|Add-on Template|$PRETTY_NAME|g" README.md
+  edit_file "s|ADDON_TEMPLATE_DOCKER_IMAGE|$ENV_VAR_NAME|g" README.md
+  edit_file "s|@CONTRIBUTOR|\[@$USER_NAME\](https://github.com/$USER_NAME)|g" README.md
 }
 
 update_docker_compose() {
@@ -31,17 +37,17 @@ update_docker_compose() {
   local new_file="docker-compose.$LOWERCASE_NAME.yaml"
   mv "$old_file" "$new_file"
 
-  sed -i "s|addon-template|$LOWERCASE_NAME|g" "$new_file"
-  sed -i "s|ADDON_TEMPLATE_DOCKER_IMAGE|$ENV_VAR_NAME|g" "$new_file"
+  edit_file "s|addon-template|$LOWERCASE_NAME|g" "$new_file"
+  edit_file "s|ADDON_TEMPLATE_DOCKER_IMAGE|$ENV_VAR_NAME|g" "$new_file"
 }
 
 update_tests_and_templates() {
-  sed -i "s|ddev/ddev-addon-template|$FULL_REPO_NAME|g" tests/test.bats
-  sed -i "s|ddev/ddev-addon-template|$FULL_REPO_NAME|g" .github/PULL_REQUEST_TEMPLATE.md
+  edit_file "s|ddev/ddev-addon-template|$FULL_REPO_NAME|g" tests/test.bats
+  edit_file "s|ddev/ddev-addon-template|$FULL_REPO_NAME|g" .github/PULL_REQUEST_TEMPLATE.md
 }
 
 update_license() {
-  sed -i "s|Copyright \[yyyy\]|Copyright $(date +'%Y')|g" LICENSE
+  edit_file "s|Copyright \[yyyy\]|Copyright $(date +'%Y')|g" LICENSE
 }
 
 create_install_yaml() {
