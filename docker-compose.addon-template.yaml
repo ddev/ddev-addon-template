@@ -11,8 +11,11 @@ services:
       com.ddev.approot: ${DDEV_APPROOT}
 
     volumes:
-      - ".:/mnt/ddev_config"
-      # Uncomment this only if the service needs one of these:
+      # DDEV runs custom commands from here. Remove `:ro` only if the service
+      # has to write to .ddev, and say why in a comment on the same line.
+      - ".:/mnt/ddev_config:ro"
+      # Uncomment this only if the service needs one of these, and say which
+      # in a comment on the same line:
       # - CAROOT=/mnt/ddev-global-cache/mkcert, to trust DDEV's certificates
       # - data shared with the same service in other projects
       # - global custom commands with DDEV older than v1.25.6

@@ -1,4 +1,4 @@
-## ddev-outdated: 44 actions needed
+## ddev-outdated: 46 actions needed
 Running add-on update checker in: /path/to/ddev-outdated
 
 File: /path/to/ddev-outdated/images/template-button.png
@@ -64,6 +64,10 @@ File: /path/to/ddev-outdated/commands/web/two
 File: /path/to/ddev-outdated/docker-compose.outdated.yaml
 - Problem: the `image:` next to `build:` has no `-${DDEV_SITENAME}-built` suffix, which DDEV needs to work offline.
   Fix: use `image: <base image>-${DDEV_SITENAME}-built`, where `<base image>` is the image the build starts from, with its tag.
+- Problem: mounts `.ddev` read-write, so the service can change hooks that DDEV runs on the host.
+  Fix: use `.:/mnt/ddev_config:ro`. If the service has to write to `.ddev`, keep the mount with a comment on the same line saying why.
+- Problem: mounts `ddev-global-cache`, which has the key of the mkcert certificate authority. DDEV v1.25.6 and newer run global commands without it.
+  Fix: remove the mount. If the service reads or writes files there, keep it with a comment on the same line saying why.
 - Problem: mentions `ADDON_TEMPLATE`.
   Fix: replace it with this add-on's name in upper case with underscores, such as `REDIS_INSIGHT`.
 

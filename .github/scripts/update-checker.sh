@@ -8,7 +8,7 @@
 #   - install.yaml configuration and version constraints
 #   - Test files (*.bats) structure and requirements
 #   - GitHub workflows and templates
-#   - Docker Compose files for offline usage support
+#   - Docker Compose files for offline usage support, and mounts that services rarely need
 #   - File formatting (trailing newlines, whitespace)
 #   - Proper shebangs in command files
 #   - Command files are executable
@@ -371,9 +371,9 @@ check_action_versions() {
   done
 }
 
-# Check docker-compose.*.yaml files for 'build:' with 'image:' usage
+# Check docker-compose.*.yaml files for 'build:' with 'image:' usage, and for mounts that services rarely need
 check_docker_compose_yaml() {
-  local file
+  local file mounts
   local fix_image='use `image: <base image>-${DDEV_SITENAME}-built`, where `<base image>` is the image the build starts from, with its tag.'
   while IFS= read -r -d '' file; do
     [[ -f "$file" && -r "$file" ]] || continue
@@ -382,6 +382,18 @@ check_docker_compose_yaml() {
       add_action "$file" 'has `build:` without `image:`, which DDEV needs to work offline.' "$fix_image"
     elif grep -q "build:" "$file" && grep -q "image:" "$file" && ! grep -Eq "image:.*-\\\$\{DDEV_SITENAME\}-built" "$file"; then
       add_action "$file" 'the `image:` next to `build:` has no `-${DDEV_SITENAME}-built` suffix, which DDEV needs to work offline.' "$fix_image"
+    fi
+
+    # Mounts in the short syntax without quotes, skipping lines with a comment, which says why the add-on needs them
+    mounts=$(grep -v '#' "$file" | sed -nE "s/^[[:space:]]*-[[:space:]]+['\"]?([^'\"[:space:]]+:[^'\"[:space:]]+)['\"]?[[:space:]]*$/\1/p" || true)
+    # .ddev itself, not the files and directories in it
+    if grep -E '^(\.|\.\./\.ddev|\$\{DDEV_APPROOT\}/\.ddev)/?:' <<< "$mounts" | grep -Evq ':([[:alnum:]]+,)*ro(,[[:alnum:]]+)*$'; then
+      add_action "$file" 'mounts `.ddev` read-write, so the service can change hooks that DDEV runs on the host.' \
+        'use `.:/mnt/ddev_config:ro`. If the service has to write to `.ddev`, keep the mount with a comment on the same line saying why.'
+    fi
+    if grep -q '^ddev-global-cache:' <<< "$mounts"; then
+      add_action "$file" 'mounts `ddev-global-cache`, which has the key of the mkcert certificate authority. DDEV v1.25.6 and newer run global commands without it.' \
+        'remove the mount. If the service reads or writes files there, keep it with a comment on the same line saying why.'
     fi
   done < <(find . -name "docker-compose.*.yaml" -print0 2>/dev/null || true)
 }
