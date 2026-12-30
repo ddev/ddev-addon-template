@@ -116,6 +116,9 @@ services:
   outdated:
     build: .
     image: ${ADDON_TEMPLATE_DOCKER_IMAGE:-busybox:stable}
+    volumes:
+      - ".:/mnt/ddev_config"
+      - "ddev-global-cache:/mnt/ddev-global-cache"
 YAML
   # Not a heredoc, because bats would rewrite its @test line
   printf '@test "install from release" {\n  ddev get addon-template\n}\n' > tests/test.bats
@@ -256,6 +259,68 @@ create_bare_addon() {
   check ddev-fresh
   [ "${status}" -eq 1 ]
   assert_count 1 '- Problem: has `build:` without `image:`, which DDEV needs to work offline.'
+}
+
+@test ".ddev has to be mounted read-only, unless a comment says why" {
+  create_fresh_addon ddev-fresh
+  cd "${WORKSPACE}/ddev-fresh"
+  local mount
+  for mount in '".:/mnt/ddev_config"' "'.:/mnt/ddev_config'" '.:/mnt/ddev_config' './:/mnt/ddev_config:rw' \
+    '.:/mnt/ddev_config:cached' '../.ddev:/config' '"${DDEV_APPROOT}/.ddev:/mnt/ddev_config"'; do
+    echo "# ${mount}"
+    printf 'services:\n  other:\n    volumes:\n      - %s\n' "${mount}" > docker-compose.other.yaml
+    git add -A
+    check ddev-fresh
+    [ "${status}" -eq 1 ]
+    assert_count 1 '## ddev-fresh: 1 action needed'
+    assert_count 1 '- Problem: mounts `.ddev` read-write'
+  done
+
+  cat > docker-compose.other.yaml <<'YAML'
+services:
+  other:
+    volumes:
+      - ".:/mnt/ddev_config:ro"
+      - .:/mnt/ddev_config:ro,z
+      - ../.ddev:/config:z,ro
+      - ".:/mnt/ddev_config" # The service saves its settings there
+      # - ".:/mnt/ddev_config"
+      - ./other:/etc/other
+      - ../:/var/www/html
+YAML
+  git add -A
+  check ddev-fresh
+  [ "${status}" -eq 0 ]
+}
+
+@test "ddev-global-cache can't be mounted, unless a comment says why" {
+  create_fresh_addon ddev-fresh
+  cd "${WORKSPACE}/ddev-fresh"
+  local mount
+  for mount in '"ddev-global-cache:/mnt/ddev-global-cache"' 'ddev-global-cache:/mnt/ddev-global-cache:ro'; do
+    echo "# ${mount}"
+    printf 'services:\n  other:\n    volumes:\n      - %s\n' "${mount}" > docker-compose.other.yaml
+    git add -A
+    check ddev-fresh
+    [ "${status}" -eq 1 ]
+    assert_count 1 '## ddev-fresh: 1 action needed'
+    assert_count 1 '- Problem: mounts `ddev-global-cache`'
+  done
+
+  cat > docker-compose.other.yaml <<'YAML'
+services:
+  other:
+    volumes:
+      - ddev-global-cache:/mnt/ddev-global-cache:ro # The browser trusts mkcert/rootCA.pem
+      # - ddev-global-cache:/mnt/ddev-global-cache
+      - other-cache:/cache
+volumes:
+  ddev-global-cache:
+    external: true
+YAML
+  git add -A
+  check ddev-fresh
+  [ "${status}" -eq 0 ]
 }
 
 @test "only GitHub's Ubuntu runners without a comment have to be the newest" {

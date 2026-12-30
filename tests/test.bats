@@ -73,6 +73,16 @@ teardown() {
   run ddev restart -y
   assert_success
   health_checks
+
+  # The service runs custom commands from .ddev, but can't write to .ddev
+  local service="${PROJNAME#test-}"
+  mkdir -p ".ddev/commands/${service#ddev-}"
+  printf '#!/bin/sh\n## Description: Test\ntouch /mnt/ddev_config/test-write || echo "command ran"\n' > ".ddev/commands/${service#ddev-}/test-mount"
+  chmod +x ".ddev/commands/${service#ddev-}/test-mount"
+  run ddev test-mount
+  assert_success
+  assert_output --partial "command ran"
+  assert_file_not_exist .ddev/test-write
 }
 
 # bats test_tags=release
