@@ -63,7 +63,7 @@ File: /path/to/ddev-outdated/commands/web/two
 
 File: /path/to/ddev-outdated/docker-compose.outdated.yaml
 - Problem: the `image:` next to `build:` has no `-${DDEV_SITENAME}-built` suffix, which DDEV needs to work offline.
-  Fix: use `image: <base image>-${DDEV_SITENAME}-built`, where `<base image>` is the image the build starts from, with its tag.
+  Fix: use `image: <base image>-${DDEV_SITENAME}-built`, where `<base image>` is the image the build starts from, with its tag. If `ddev_version_constraint` requires v1.25.5 or newer, `<base image>-${DDEV_SITENAME}-<service>-built` works too.
 - Problem: mounts `.ddev` read-write, so the service can change hooks that DDEV runs on the host.
   Fix: use `.:/mnt/ddev_config:ro`. If the service has to write to `.ddev`, keep the mount with a comment on the same line saying why.
 - Problem: mounts `ddev-global-cache`, which has the key of the mkcert certificate authority. DDEV v1.25.6 and newer run global commands without it.

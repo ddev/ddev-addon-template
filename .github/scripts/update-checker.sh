@@ -374,13 +374,13 @@ check_action_versions() {
 # Check docker-compose.*.yaml files for 'build:' with 'image:' usage, and for mounts that services rarely need
 check_docker_compose_yaml() {
   local file mounts
-  local fix_image='use `image: <base image>-${DDEV_SITENAME}-built`, where `<base image>` is the image the build starts from, with its tag.'
+  local fix_image='use `image: <base image>-${DDEV_SITENAME}-built`, where `<base image>` is the image the build starts from, with its tag. If `ddev_version_constraint` requires v1.25.5 or newer, `<base image>-${DDEV_SITENAME}-<service>-built` works too.'
   while IFS= read -r -d '' file; do
     [[ -f "$file" && -r "$file" ]] || continue
     file="${file#./}"
     if grep -q "build:" "$file" && ! grep -q "image:" "$file"; then
       add_action "$file" 'has `build:` without `image:`, which DDEV needs to work offline.' "$fix_image"
-    elif grep -q "build:" "$file" && grep -q "image:" "$file" && ! grep -Eq "image:.*-\\\$\{DDEV_SITENAME\}-built" "$file"; then
+    elif grep -q "build:" "$file" && grep -q "image:" "$file" && ! grep -Eq "image:.*-\\\$\{DDEV_SITENAME\}(-[[:alnum:]._-]+)?-built" "$file"; then
       add_action "$file" 'the `image:` next to `build:` has no `-${DDEV_SITENAME}-built` suffix, which DDEV needs to work offline.' "$fix_image"
     fi
 

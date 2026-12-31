@@ -261,6 +261,29 @@ create_bare_addon() {
   assert_count 1 '- Problem: has `build:` without `image:`, which DDEV needs to work offline.'
 }
 
+@test "a service with build: needs an image name that DDEV can get the base image from" {
+  create_fresh_addon ddev-fresh
+  cd "${WORKSPACE}/ddev-fresh"
+  local image
+  for image in 'busybox:stable-${DDEV_SITENAME}-built' '${OTHER_DOCKER_IMAGE:-busybox:stable}-${DDEV_SITENAME}-other-built'; do
+    echo "# ${image}"
+    printf 'services:\n  other:\n    build: .\n    image: %s\n' "${image}" > docker-compose.other.yaml
+    git add -A
+    check ddev-fresh
+    [ "${status}" -eq 0 ]
+  done
+
+  for image in 'busybox:stable' 'busybox:stable-built' 'busybox:stable-${DDEV_SITENAME}-other' 'busybox:stable-${DDEV_SITENAME}built'; do
+    echo "# ${image}"
+    printf 'services:\n  other:\n    build: .\n    image: %s\n' "${image}" > docker-compose.other.yaml
+    git add -A
+    check ddev-fresh
+    [ "${status}" -eq 1 ]
+    assert_count 1 '## ddev-fresh: 1 action needed'
+    assert_count 1 '- Problem: the `image:` next to `build:` has no `-${DDEV_SITENAME}-built` suffix'
+  done
+}
+
 @test ".ddev has to be mounted read-only, unless a comment says why" {
   create_fresh_addon ddev-fresh
   cd "${WORKSPACE}/ddev-fresh"
